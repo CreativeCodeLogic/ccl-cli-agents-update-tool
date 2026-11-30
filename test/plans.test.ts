@@ -39,7 +39,10 @@ describe("npm-distributed tools", () => {
     const i = instance(`${linuxHome}/.nvm/versions/node/v20.0.0/bin/codex`, "npm", `${linuxHome}/.nvm/versions/node/v20.0.0/lib/node_modules/@openai/codex/bin/codex.js`);
     const plan = await codex.getUpdatePlan(i);
     expect(plan.kind).toBe("manual");
-    expect(plan).toMatchObject({ command: "npm install -g @openai/codex@latest" });
+    expect(plan).toMatchObject({
+      command: `npm install -g @openai/codex@latest --prefix ${linuxHome}/.nvm/versions/node/v20.0.0`,
+      reason: `Installed in ${linuxHome}/.nvm/versions/node/v20.0.0, but your active npm installs to /usr/local. This updates that copy in its own folder (a plain npm install -g would add a second copy instead).`,
+    });
   });
 
   it("defers to Volta for Volta-managed copies", async () => {

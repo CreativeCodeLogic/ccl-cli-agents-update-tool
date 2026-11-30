@@ -1,5 +1,5 @@
 import type { BinaryInstance, ToolDescriptor, ToolScan, UpdatePlan } from "./types";
-import { versionFromCommand } from "./registry/shared";
+import { otherPrefixPlan, versionFromCommand } from "./registry/shared";
 import { computeNeedsAdmin } from "./scan";
 import { getHost, type Host } from "./utils/host";
 import { isVoltaPath } from "./utils/installMethod";
@@ -27,11 +27,13 @@ export async function selfUpdatePlan(instance: BinaryInstance, version: string, 
   if (isVoltaPath(instance.path, host)) {
     return { kind: "manual", command: `volta install ${PKG}@${version}`, reason: "Managed by Volta; let Volta install the new version." };
   }
-  return {
-    kind: "manual",
-    command,
-    reason: "Installed under a different Node.js/npm prefix (version manager?); run this with that Node version active.",
-  };
+  return (
+    (await otherPrefixPlan(instance, PKG, version, host)) ?? {
+      kind: "manual",
+      command,
+      reason: "Installed under a different Node.js/npm prefix (version manager?); run this with that Node version active.",
+    }
+  );
 }
 
 /** Re-checks the version with the `ccl-caut` on PATH (a new process: the new code). */

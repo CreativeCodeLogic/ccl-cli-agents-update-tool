@@ -45,6 +45,31 @@ export async function isInCurrentNpmGlobal(binPath: string, realPath: string, ho
   return host.platform === "win32" && samePath(pathFor(host.platform).dirname(binPath), npm.prefix, host.platform);
 }
 
+/**
+ * The global npm folder this copy of `pkg` lives in, for any Node.js (nvm, fnm,
+ * a plain %APPDATA%\npm, ...), or null when it isn't a global npm layout:
+ * - Windows: <prefix>\<bin>.cmd and <prefix>\node_modules\<pkg>
+ * - elsewhere: <prefix>/bin/<bin> -> <prefix>/lib/node_modules/<pkg>
+ * Paths keep their original spelling (they go into a command).
+ */
+export function npmPrefixOf(binPath: string, realPath: string, pkg: string, host: Host = getHost()): NpmGlobalPaths | null {
+  const path = pathFor(host.platform);
+  const isWindows = host.platform === "win32";
+  const depth = pkg.split("/").length;
+  for (let dir = realPath; path.dirname(dir) !== dir; dir = path.dirname(dir)) {
+    let root = dir;
+    for (let i = 0; i < depth; i++) root = path.dirname(root);
+    if (path.basename(root).toLowerCase() !== "node_modules" || !samePath(dir, path.join(root, ...pkg.split("/")), host.platform)) continue;
+    if (isWindows) return { prefix: path.dirname(root), root };
+    const lib = path.dirname(root);
+    return path.basename(lib) === "lib" ? { prefix: path.dirname(lib), root } : null;
+  }
+  // Windows shims are plain files next to node_modules, not links.
+  const dir = path.dirname(binPath);
+  const root = path.join(dir, "node_modules");
+  return isWindows && host.fs.exists(path.join(root, ...pkg.split("/"), "package.json")) ? { prefix: dir, root } : null;
+}
+
 async function readVersionIfNamed(pkgJson: string, pkg: string): Promise<string | null> {
   try {
     const json: unknown = JSON.parse(await readFile(pkgJson, "utf8"));

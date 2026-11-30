@@ -48,12 +48,12 @@ describe("the self-update plan", () => {
     expect(plan.kind).toBe("auto");
   });
 
-  it("another prefix (nvm, fnm, another Node): manual, same reason as other npm tools", async () => {
+  it("another prefix (nvm, fnm, another Node): manual, into that prefix like other npm tools", async () => {
     use(fakeHost({ platform: "linux", homedir: "/home/jane" }));
     primeNpmGlobalPaths({ prefix: "/usr/local", root: linuxRoot });
     const nvm = "/home/jane/.nvm/versions/node/v20.19.0";
     const plan = await selfUpdatePlan({ path: `${nvm}/bin/ccl-caut`, realPath: `${nvm}/lib/node_modules/ccl-caut/dist/index.js`, installMethod: "npm" }, "1.2.0");
-    expect(plan).toMatchObject({ kind: "manual", command: "npm install -g ccl-caut@1.2.0" });
+    expect(plan).toMatchObject({ kind: "manual", command: `npm install -g ccl-caut@1.2.0 --prefix ${nvm}` });
   });
 
   it("Volta: manual `volta install`", async () => {
