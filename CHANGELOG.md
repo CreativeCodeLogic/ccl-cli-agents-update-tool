@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-11-30
+
+Two fixes found on a real Windows machine. Update with `npm i -g ccl-caut` or run `npx ccl-caut`.
+
+### Fixed
+
+- **No false GitHub Copilot CLI with VS Code installed.** VS Code now puts a `copilot` launcher on PATH (`<VS Code>\bin\copilot-shim\copilot.exe`, plus a `copilot` script). It isn't the Copilot CLI: run without it installed, it prints installation instructions and asks *Install GitHub Copilot CLI? [y/N]*. CCL CAUT showed it as Copilot CLI, native, version "?" (*1 could not be checked*). These launchers are now ignored by path and never run, for user and system installs and Insiders, like the Copilot Chat extension's launcher already was. As a fallback, a `copilot` anywhere else whose `--version` asks to install Copilot CLI counts as not installed. Version checks never wait for input: every one runs with no stdin and a timeout, and tests cover every tool.
+- **Manual commands for a copy in another npm folder update that copy.** With one Node.js active (for example fnm's) and a tool installed under another global npm folder (for example `%APPDATA%\npm`), the plan said `npm install -g <package>@latest` and *run this with that Node version active*. Run in the active terminal, that command installs a second copy into the active folder and leaves the old one behind as a hidden duplicate. The command now targets the copy's own folder, `npm install -g <package>@latest --prefix "<that folder>"`, with `--allow-scripts` on npm 12 where the package needs it, quoted for paths with spaces and safe to paste into PowerShell. The reason names both folders (*Installed in C:\Users\you\AppData\Roaming\npm, but your active npm installs to C:\Users\you\AppData\Local\fnm_multishells\…*). It stays manual: CCL CAUT never updates into another Node.js's folder on its own. *needs admin* now checks that copy's folder instead of the active one. CCL CAUT's own row gets the same command.
+
 ## [1.3.0] - 2026-11-07
 
 CCL CAUT 1.3 "What's new": read a tool's official release notes from the checklist with `n`, `--whats-new <tool>` in scripts, a second try on a cold network, and symbols that keep their colour in Windows Terminal. Update with `npm i -g ccl-caut` or run `npx ccl-caut`. This release is the code of 1.3.0-beta.2; the beta sections below list every change in detail. Published from GitHub Actions with npm provenance and approved by a maintainer.
@@ -301,7 +310,9 @@ First public release of CCL CAUT, the CLI Agents Update Tool, published on npm. 
 - Banner in the solid brand color #53d2ff (24-bit, closest 256-color shade as a fallback, off with NO_COLOR); the demo GIF shows the full flow.
 - Demo mode for documentation and recordings, with no real detection, network access, process launches or config writes.
 
-[Unreleased]: https://github.com/CreativeCodeLogic/ccl-cli-agents-update-tool/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/CreativeCodeLogic/ccl-cli-agents-update-tool/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/CreativeCodeLogic/ccl-cli-agents-update-tool/compare/v1.3.0...v1.3.1
+[1.3.0]: https://github.com/CreativeCodeLogic/ccl-cli-agents-update-tool/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/CreativeCodeLogic/ccl-cli-agents-update-tool/compare/v1.1.0...v1.2.0
 [1.2.0-beta.5]: https://github.com/CreativeCodeLogic/ccl-cli-agents-update-tool/compare/v1.2.0-beta.4...v1.2.0-beta.5
 [1.2.0-beta.4]: https://github.com/CreativeCodeLogic/ccl-cli-agents-update-tool/compare/v1.2.0-beta.3...v1.2.0-beta.4

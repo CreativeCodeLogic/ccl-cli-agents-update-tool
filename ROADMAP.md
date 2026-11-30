@@ -24,7 +24,7 @@
 
 Still in 1.3, from 1.2: the live table, CCL CAUT updating itself from the checklist, *Still to do* and `--pending`, automatic winget updates, npm 12 install-script handling, the Python version check, scheduled runs, and the canary on Linux, macOS and Windows.
 
-**1.3.x patches** fix what people report.
+**1.3.x patches** fix what people report. 1.3.1: VS Code's `copilot` launcher is no longer shown as Copilot CLI, and a copy in another npm folder (fnm, nvm) gets a command that updates it in that folder.
 
 ## Next: candidates
 
