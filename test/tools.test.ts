@@ -80,13 +80,13 @@ describe("telling generic binaries apart", () => {
     expect(isCursorAgent({ path: exe, realPath: exe })).toBe(true);
   });
 
-  it("ignores the VS Code Copilot Chat launcher, which prompts to install the CLI", () => {
+  it("ignores the VS Code Copilot Chat launcher, which prompts to install the CLI", async () => {
     useHost(windows);
     const shim = win(`${winHome}/AppData/Roaming/Code/User/globalStorage/github.copilot-chat/copilotCli/copilot.bat`);
     expect(isCopilotCli({ path: shim, realPath: shim })).toBe(false);
     const npmShim = win(`${winHome}/AppData/Roaming/npm/copilot.cmd`);
     expect(isCopilotCli({ path: npmShim, realPath: npmShim })).toBe(true);
-    expect(copilot.identify?.({ path: shim, realPath: shim })).toBe(false);
+    expect(await copilot.identify?.({ path: shim, realPath: shim })).toBe(false);
   });
 
   it("reads Cursor's version from its versioned install directory", () => {
