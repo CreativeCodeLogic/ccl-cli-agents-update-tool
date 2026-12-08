@@ -32,7 +32,7 @@ const gcloud = scan("gcloud", manual("sudo apt-get update && sudo apt-get instal
 const kimi = scan("kimi", manual("irm https://code.kimi.com/kimi-code/install.ps1 | iex"), { name: "Kimi Code" });
 const codex = scan("codex", auto("npm", "install", "-g", "@openai/codex@latest"), { name: "Codex CLI" });
 const vibe = scan("vibe", manual("uv tool upgrade --python 3.14 mistral-vibe"), { compatibility: "Mistral Vibe 3.0.0 needs Python >=3.14; your install uses Python 3.12." });
-const opencode = scan("opencode", manual("winget upgrade --id SST.opencode --exact --source winget"), { compatibility: "waiting", waitingFor: "winget" });
+const opencode = scan("opencode", manual("winget upgrade --id Anomaly.OpenCode --exact --source winget"), { compatibility: "waiting", waitingFor: "winget" });
 
 describe("what goes on the list", () => {
   it("ticked tools with a command to copy (Python reinstalls count)", () => {

@@ -26,8 +26,26 @@ export const opencode: ToolDescriptor = {
   docsUrl: "https://opencode.ai/docs",
   releaseNotes: githubRelease("anomalyco/opencode"),
   binNames: ["opencode"],
-  // winget allowlist: per-user upgrade 1.19.0 -> 1.19.1 passed silently (Windows runner, winget 1.11).
-  winget: { id: "SST.opencode", auto: true },
+  // winget: Anomaly.OpenCode is OpenCode 2 (official since v2.0.28, CHANGELOG "Official WinGet
+  // Packages"). The OpenCode 1 package SST.opencode is gone from winget (Nov 2026), so winget can't
+  // update those installs: keep them on OpenCode 1 through npm (V2 has breaking changes).
+  // Allowlist: a per-user Anomaly.OpenCode upgrade must pass silently (canary-winget).
+  winget: {
+    id: "Anomaly.OpenCode",
+    auto: true,
+    retired: [
+      {
+        id: "SST.opencode",
+        versions: "<2",
+        // PowerShell 5.1 has no &&: `if ($?)` runs the install only after a successful uninstall.
+        command: `winget uninstall --id SST.opencode --exact; if ($?) { npm install -g ${V1_PKG} }`,
+        reason:
+          "OpenCode 1's winget package (SST.opencode) was removed from winget, so winget can't update it. " +
+          `This replaces it with OpenCode 1 from npm (${V1_PKG}; needs Node.js). ` +
+          "winget's Anomaly.OpenCode is OpenCode 2, which has breaking changes: https://opencode.ai/docs/migrate-v1",
+      },
+    ],
+  },
   npmPackage: V1_PKG,
 
   async getInstalledVersion(instance) {

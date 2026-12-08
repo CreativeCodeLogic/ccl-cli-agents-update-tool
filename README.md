@@ -129,7 +129,7 @@ Where each tool's notes come from, and how a version maps to them: [docs/whats-n
 | Codex CLI | npm, Homebrew, standalone binary | npm: **auto** · others: command |
 | GitHub Copilot CLI | npm, install script, Homebrew, winget | npm: **auto** · script: **auto** (`copilot update`) · Homebrew, winget: command |
 | Cursor CLI (`agent`) | installer, Homebrew | installer: **updates itself** (`agent update` offered) · Homebrew: command |
-| OpenCode | npm (v1 and v2), install script, Homebrew, Chocolatey, Scoop, winget | npm: **auto** · script: **auto** (`opencode upgrade`) · winget: **auto** (per-user installs) · others: command |
+| OpenCode | npm (v1 and v2), install script, Homebrew, Chocolatey, Scoop, winget | npm: **auto** · script: **auto** (`opencode upgrade`) · winget `Anomaly.OpenCode` (v2): **auto** (per-user installs) · winget `SST.opencode` (v1, removed from winget): command to move to npm · others: command |
 | Gemini CLI | npm, Homebrew | **retired** for consumer accounts (see below) · npm: **auto** if you tick it · Homebrew: command |
 | Antigravity CLI (`agy`) | install script, Homebrew, winget | script: **auto** (`agy update`) · winget: **auto** (per-user installs) · Homebrew: command |
 | Qwen Code | npm, standalone installer, Homebrew | npm: **auto** · standalone: **auto** (`qwen update`) · Homebrew: command |

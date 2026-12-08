@@ -25,6 +25,20 @@ export interface WingetPackage {
   id: string;
   /** On the allowlist: a real silent upgrade was verified (see docs). */
   auto: boolean;
+  /**
+   * Earlier package IDs that winget no longer offers. An install under one of
+   * them (its WinGet\Packages folder, or a version in `versions` when the folder
+   * can't be seen) gets this manual plan: winget can't update it.
+   */
+  retired?: readonly RetiredWingetPackage[];
+}
+
+export interface RetiredWingetPackage {
+  id: string;
+  /** semver range of the versions only the retired package installed (e.g. "<2"), used when the package folder is unknown. */
+  versions?: string;
+  command: string;
+  reason: string;
 }
 
 export function wingetUpgradeCommand(id: string): string[] {
@@ -46,10 +60,59 @@ export function wingetScope(instance: Pick<BinaryInstance, "path" | "realPath">,
   return null;
 }
 
-/** The plan for a winget install: automatic only when allowlisted and per-user. */
-export function wingetPlan(instance: Pick<BinaryInstance, "path" | "realPath">, pkg: WingetPackage, host: Host): UpdatePlan {
+/**
+ * The package ID from the WinGet\Packages folder a portable package lives in
+ * (<Id>_<Source>_<hash>, e.g. SST.opencode_Microsoft.Winget.Source_8wekyb3d8bbwe), or null.
+ */
+export function wingetPackageId(instance: Pick<BinaryInstance, "path" | "realPath">, host: Host): string | null {
+  const path = pathFor(host.platform);
+  const local = envVar(host, "LOCALAPPDATA") ?? path.join(host.homedir, "AppData", "Local");
+  const programFiles = envVar(host, "ProgramFiles");
+  const roots = [path.join(local, "Microsoft", "WinGet", "Packages"), ...(programFiles ? [path.join(programFiles, "WinGet", "Packages")] : [])];
+  for (const p of [instance.realPath, instance.path]) {
+    for (const root of roots) {
+      if (!isInside(p, root, host.platform)) continue;
+      const folder = path.relative(root, p).split(/[\\/]/)[0] ?? "";
+      const id = folder.split("_")[0];
+      if (id) return id;
+    }
+  }
+  return null;
+}
+
+/** The retired package this install was made with, if any (see WingetPackage.retired). */
+export function retiredWingetPackage(
+  instance: Pick<BinaryInstance, "path" | "realPath"> & { version?: string | null },
+  pkg: WingetPackage,
+  host: Host,
+): RetiredWingetPackage | null {
+  const installedId = wingetPackageId(instance, host)?.toLowerCase();
+  for (const retired of pkg.retired ?? []) {
+    if (installedId) {
+      if (installedId === retired.id.toLowerCase()) return retired;
+    } else if (retired.versions && instance.version && semver.coerce(instance.version) && semver.satisfies(semver.coerce(instance.version)!, retired.versions)) {
+      return retired;
+    }
+  }
+  return null;
+}
+
+/** The plan for a winget install: automatic only when allowlisted, per-user and installed as this package. */
+export function wingetPlan(instance: Pick<BinaryInstance, "path" | "realPath"> & { version?: string | null }, pkg: WingetPackage, host: Host): UpdatePlan {
   const manual = `winget upgrade --id ${pkg.id} --exact --source winget`;
   const scope = wingetScope(instance, host);
+  const retired = retiredWingetPackage(instance, pkg, host);
+  if (retired) return { kind: "manual", command: retired.command, reason: retired.reason, ...(scope === "machine" ? { needsAdmin: true } : {}) };
+  // Installed as another package: never run an upgrade for an ID winget may not match to it.
+  const installedId = wingetPackageId(instance, host);
+  if (installedId && installedId.toLowerCase() !== pkg.id.toLowerCase()) {
+    return {
+      kind: "manual",
+      command: `winget upgrade --id ${installedId} --exact --source winget`,
+      reason: `Installed with winget as ${installedId}, not ${pkg.id}; let winget manage the upgrade.`,
+      ...(scope === "machine" ? { needsAdmin: true } : {}),
+    };
+  }
   if (scope === "machine") {
     return { kind: "manual", command: manual, reason: "Installed with winget for all users (machine scope); upgrading it needs an elevated terminal.", needsAdmin: true };
   }
