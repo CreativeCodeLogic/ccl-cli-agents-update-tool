@@ -343,7 +343,7 @@ jobs:
       fail-fast: false
       matrix:
         pkg:
-          - { id: SST.opencode, tool: opencode, bin: opencode, expect: "auto waiting" }
+          - { id: Anomaly.OpenCode, tool: opencode, bin: opencode, expect: "auto waiting" }
           - { id: Google.AntigravityCLI, tool: antigravity, bin: agy, expect: "auto waiting" }
           - { id: GitHub.cli, tool: gh, bin: gh, expect: "auto waiting" }
           - { id: GitHub.Copilot, tool: copilot, bin: copilot, expect: "manual" }
