@@ -437,7 +437,7 @@ jobs:
             else
               gh api "repos/$GH_REPO/issues" -f title="$title" -f body="$body" --jq '.html_url'
             fi
-          elif jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<<"$NEEDS" >/dev/null; then
+          elif jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null; then
             if [ -n "$issue" ]; then
               gh api "repos/$GH_REPO/issues/$issue/comments" -f body="Fully green again: $RUN_URL" --jq '.html_url'
               gh api -X PATCH "repos/$GH_REPO/issues/$issue" -f state=closed -f state_reason=completed --jq '.state'
