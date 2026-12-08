@@ -247,6 +247,14 @@ jobs:
       - name: Install Mistral Vibe with pipx
         run: |
           python -m pip install --upgrade pipx
+          # The Ubuntu image presets PIPX_HOME=/opt/pipx, which other accounts can write;
+          # pipx 1.19.3+ refuses it ("Cannot write the shared pip path"). Use the runner's own
+          # folders, for this step and the next ones (ccl-caut reads PIPX_HOME / PIPX_BIN_DIR).
+          if [ "$RUNNER_OS" = Linux ]; then
+            export PIPX_HOME="$HOME/.local/pipx" PIPX_BIN_DIR="$HOME/.local/bin"
+            echo "PIPX_HOME=$PIPX_HOME" >> "$GITHUB_ENV"
+            echo "PIPX_BIN_DIR=$PIPX_BIN_DIR" >> "$GITHUB_ENV"
+          fi
           # Hosted runners may preset PIPX_HOME / PIPX_BIN_DIR; ask pipx where its shims go.
           python -m pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"
           python -m pipx install mistral-vibe
@@ -293,6 +301,12 @@ jobs:
             cat "$(uv tool dir)/mistral-vibe/pyvenv.cfg"
           else
             python -m pip install --upgrade pipx
+            # See canary-pipx: pipx 1.19.3+ refuses the Ubuntu image's shared /opt/pipx.
+            if [ "$RUNNER_OS" = Linux ]; then
+              export PIPX_HOME="$HOME/.local/pipx" PIPX_BIN_DIR="$HOME/.local/bin"
+              echo "PIPX_HOME=$PIPX_HOME" >> "$GITHUB_ENV"
+              echo "PIPX_BIN_DIR=$PIPX_BIN_DIR" >> "$GITHUB_ENV"
+            fi
             python -m pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"
             python -m pipx install --python 3.12 mistral-vibe
             cat "$(python -m pipx environment --value PIPX_LOCAL_VENVS)/mistral-vibe/pyvenv.cfg"
