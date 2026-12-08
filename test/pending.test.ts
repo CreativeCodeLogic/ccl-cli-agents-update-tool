@@ -73,6 +73,7 @@ describe("shells and command lines", () => {
     expect(shellOf("sudo snap refresh gh")).toBe("sh");
     expect(shellOf("curl -fsSL https://x/install.sh | bash")).toBe("sh");
     expect(shellOf("npm install -g x@latest")).toBe("any");
+    expect(shellOf("winget uninstall --id SST.opencode --exact; if ($?) { npm install -g opencode-ai@latest }")).toBe("powershell");
   });
 
   it("automatic commands become lines to type: executables by name, quoted when needed", () => {

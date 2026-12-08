@@ -290,7 +290,7 @@ async function resolveOne({ tool, instances }: Detection, latest: LatestResolver
   const staleAt = latest.stale.get(LatestResolver.key(tool, active?.installMethod, active?.version));
   let plan = active ? await safe<UpdatePlan | null>(() => tool.getUpdatePlan(active), null) : null;
   // winget installs: the allowlist and the install scope decide (utils/winget).
-  if (active?.installMethod === "winget" && tool.winget) plan = wingetPlan(active, tool.winget, getHost());
+  if (active?.installMethod === "winget" && tool.winget) plan = await wingetPlan(active, tool.winget, getHost());
   const { state, updateAvailable } = deriveState(tool, active?.version, latestVersion, Boolean(active));
   // The latest release may not install over this copy as it is (e.g. it needs a newer Python).
   const lookup = (key: string, fetch: () => Promise<string | null>) => latest.getByKey(key, fetch, false);

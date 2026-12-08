@@ -33,6 +33,7 @@ export interface PendingItem {
 /** The shell a command needs, from its syntax. */
 export function shellOf(command: string): PendingShell {
   if (/(^|\s)(irm|iwr|iex)\s|\|\s*iex\b|^&\s/i.test(command)) return "powershell";
+  if (/\bif \(\$\?\) \{/.test(command)) return "powershell"; // `a; if ($?) { b }`: PowerShell 5.1 has no &&
   if (/^sudo\s|\|\s*(ba|z)?sh\b/.test(command)) return "sh";
   return "any";
 }

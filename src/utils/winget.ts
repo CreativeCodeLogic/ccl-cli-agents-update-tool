@@ -2,7 +2,9 @@ import semver from "semver";
 import type { BinaryInstance, Compatibility, KeyedLookup, UpdatePlan } from "../types";
 import { authorizedGithubGet } from "./github";
 import { envVar, pathFor, type Host } from "./host";
+import { allowScriptsFlag, getNpmScriptPolicy, NPM_SCRIPT_NEEDED, npmScriptArgs } from "./npm-scripts";
 import { isInside } from "./paths";
+import { commandLine } from "./quote";
 
 /*
  * winget (Windows Package Manager). Updates run automatically only for tools on
@@ -37,8 +39,31 @@ export interface RetiredWingetPackage {
   id: string;
   /** semver range of the versions only the retired package installed (e.g. "<2"), used when the package folder is unknown. */
   versions?: string;
-  command: string;
+  /** The npm package that replaces it: `winget uninstall` it, then `npm install -g` this (PowerShell). */
+  npmPackage: string;
   reason: string;
+}
+
+/**
+ * The command for an install of a retired package: uninstall it, then install
+ * the npm package with the npm on PATH, with the same install-script handling
+ * as every npm plan (--allow-scripts keeping the user's list on npm 11.16+,
+ * ignore-scripts=true allowed once, never overridden). PowerShell only:
+ * `if ($?)` runs the install only after a successful uninstall (5.1 has no &&).
+ */
+export async function retiredWingetPlan(retired: RetiredWingetPackage, machine: boolean): Promise<UpdatePlan> {
+  const pkg = retired.npmPackage;
+  const policy = await getNpmScriptPolicy();
+  const scripts = npmScriptArgs(pkg, "latest", policy);
+  const flags = scripts.kind === "denied" ? ["--ignore-scripts=false", allowScriptsFlag([pkg], policy)] : scripts.args;
+  const install = commandLine(["npm", "install", "-g", ...flags, `${pkg}@latest`], "win32");
+  const denied = scripts.kind === "denied" ? ` Your npm config turns install scripts off (ignore-scripts=true), and ${pkg} needs its install script (it ${NPM_SCRIPT_NEEDED[pkg]}); this allows it once.` : "";
+  return {
+    kind: "manual",
+    command: `${commandLine(["winget", "uninstall", "--id", retired.id, "--exact"], "win32")}; if ($?) { ${install} }`,
+    reason: `${retired.reason}${denied}`,
+    ...(machine ? { needsAdmin: true } : {}),
+  };
 }
 
 export function wingetUpgradeCommand(id: string): string[] {
@@ -98,11 +123,11 @@ export function retiredWingetPackage(
 }
 
 /** The plan for a winget install: automatic only when allowlisted, per-user and installed as this package. */
-export function wingetPlan(instance: Pick<BinaryInstance, "path" | "realPath"> & { version?: string | null }, pkg: WingetPackage, host: Host): UpdatePlan {
+export async function wingetPlan(instance: Pick<BinaryInstance, "path" | "realPath"> & { version?: string | null }, pkg: WingetPackage, host: Host): Promise<UpdatePlan> {
   const manual = `winget upgrade --id ${pkg.id} --exact --source winget`;
   const scope = wingetScope(instance, host);
   const retired = retiredWingetPackage(instance, pkg, host);
-  if (retired) return { kind: "manual", command: retired.command, reason: retired.reason, ...(scope === "machine" ? { needsAdmin: true } : {}) };
+  if (retired) return retiredWingetPlan(retired, scope === "machine");
   // Installed as another package: never run an upgrade for an ID winget may not match to it.
   const installedId = wingetPackageId(instance, host);
   if (installedId && installedId.toLowerCase() !== pkg.id.toLowerCase()) {

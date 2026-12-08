@@ -37,8 +37,8 @@ export const opencode: ToolDescriptor = {
       {
         id: "SST.opencode",
         versions: "<2",
-        // PowerShell 5.1 has no &&: `if ($?)` runs the install only after a successful uninstall.
-        command: `winget uninstall --id SST.opencode --exact; if ($?) { npm install -g ${V1_PKG} }`,
+        // winget uninstall, then npm install -g opencode-ai@latest with npm's install-script handling (utils/winget).
+        npmPackage: V1_PKG,
         reason:
           "OpenCode 1's winget package (SST.opencode) was removed from winget, so winget can't update it. " +
           `This replaces it with OpenCode 1 from npm (${V1_PKG}; needs Node.js). ` +

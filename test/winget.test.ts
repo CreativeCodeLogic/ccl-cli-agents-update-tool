@@ -9,6 +9,8 @@ import { initialSelection } from "../src/selection";
 import { applyUpdates, updateExitCode, type UpdateTarget } from "../src/ui/update";
 import { setHost, type Host } from "../src/utils/host";
 import { primeNpmGlobalPaths } from "../src/utils/npm";
+import { primeNpmScriptPolicy, type NpmScriptPolicy } from "../src/utils/npm-scripts";
+import { collectPending, renderPending } from "../src/pending";
 import {
   newestWingetVersion,
   wingetAvailability,
@@ -58,18 +60,18 @@ describe("winget plans", () => {
     ]);
   });
 
-  it("allowlisted and per-user: automatic", () => {
-    expect(wingetPlan(user, { id: "Anomaly.OpenCode", auto: true }, host())).toEqual({ kind: "auto", command: wingetUpgradeCommand("Anomaly.OpenCode") });
+  it("allowlisted and per-user: automatic", async () => {
+    expect(await wingetPlan(user, { id: "Anomaly.OpenCode", auto: true }, host())).toEqual({ kind: "auto", command: wingetUpgradeCommand("Anomaly.OpenCode") });
   });
 
-  it("not on the allowlist: a command to copy", () => {
-    expect(wingetPlan({ path: links("copilot"), realPath: pkgDir("GitHub.Copilot", "copilot") }, { id: "GitHub.Copilot", auto: false }, host())).toMatchObject({ kind: "manual", command: "winget upgrade --id GitHub.Copilot --exact --source winget" });
+  it("not on the allowlist: a command to copy", async () => {
+    expect(await wingetPlan({ path: links("copilot"), realPath: pkgDir("GitHub.Copilot", "copilot") }, { id: "GitHub.Copilot", auto: false }, host())).toMatchObject({ kind: "manual", command: "winget upgrade --id GitHub.Copilot --exact --source winget" });
   });
 
-  it("machine scope: manual and needs admin (--yes never elevates); unknown scope: manual", () => {
+  it("machine scope: manual and needs admin (--yes never elevates); unknown scope: manual", async () => {
     const machine = { path: win("C:/Program Files/WinGet/Links/agy.exe"), realPath: win("C:/Program Files/WinGet/Packages/Google.AntigravityCLI_Microsoft.Winget.Source_8wekyb3d8bbwe/agy.exe") };
-    expect(wingetPlan(machine, { id: "Google.AntigravityCLI", auto: true }, host())).toMatchObject({ kind: "manual", needsAdmin: true });
-    expect(wingetPlan({ path: win("C:/tools/agy.exe"), realPath: win("C:/tools/agy.exe") }, { id: "Google.AntigravityCLI", auto: true }, host()).kind).toBe("manual");
+    expect(await wingetPlan(machine, { id: "Google.AntigravityCLI", auto: true }, host())).toMatchObject({ kind: "manual", needsAdmin: true });
+    expect((await wingetPlan({ path: win("C:/tools/agy.exe"), realPath: win("C:/tools/agy.exe") }, { id: "Google.AntigravityCLI", auto: true }, host())).kind).toBe("manual");
   });
 
   it("the allowlist: OpenCode, Antigravity and GitHub CLI (verified); Copilot stays manual", () => {
@@ -159,7 +161,7 @@ describe("running a winget update", () => {
 });
 describe("OpenCode 1's removed winget package (SST.opencode)", () => {
   const old = { path: links("opencode"), realPath: pkgDir("SST.opencode", "opencode"), version: "1.19.4" };
-  const moved = "winget uninstall --id SST.opencode --exact; if ($?) { npm install -g opencode-ai }";
+  const moved = "winget uninstall --id SST.opencode --exact; if ($?) { npm install -g opencode-ai@latest }";
 
   it("reads the package ID from the WinGet\\Packages folder", () => {
     expect(wingetPackageId(old, host())).toBe("SST.opencode");
@@ -169,35 +171,83 @@ describe("OpenCode 1's removed winget package (SST.opencode)", () => {
     expect(wingetPackageId({ path: win("C:/tools/opencode.exe"), realPath: win("C:/tools/opencode.exe") }, host())).toBeNull();
   });
 
-  it("an old install: a command to copy that stays on OpenCode 1 (PowerShell 5.1-safe), never an automatic winget upgrade", () => {
-    const plan = wingetPlan(old, opencode.winget!, host());
+  it("an old install: a command to copy that stays on OpenCode 1 (PowerShell 5.1-safe), never an automatic winget upgrade", async () => {
+    const plan = await wingetPlan(old, opencode.winget!, host());
     expect(plan).toEqual({ kind: "manual", command: moved, reason: expect.stringContaining("OpenCode 1's winget package (SST.opencode) was removed from winget, so winget can't update it.") });
     expect(plan.kind === "manual" && plan.reason).toContain("https://opencode.ai/docs/migrate-v1");
     expect(plan.kind === "manual" && plan.command).not.toContain("&&");
   });
 
-  it("an old install whose package folder can't be seen: told apart by its OpenCode 1 version", () => {
+  it("an old install whose package folder can't be seen: told apart by its OpenCode 1 version", async () => {
     const linkOnly = { path: links("opencode"), realPath: links("opencode") };
-    expect(wingetPlan({ ...linkOnly, version: "1.19.4" }, opencode.winget!, host())).toMatchObject({ kind: "manual", command: moved });
-    expect(wingetPlan({ ...linkOnly, version: "2.4.3" }, opencode.winget!, host())).toEqual({ kind: "auto", command: wingetUpgradeCommand("Anomaly.OpenCode") });
+    expect(await wingetPlan({ ...linkOnly, version: "1.19.4" }, opencode.winget!, host())).toMatchObject({ kind: "manual", command: moved });
+    expect(await wingetPlan({ ...linkOnly, version: "2.4.3" }, opencode.winget!, host())).toEqual({ kind: "auto", command: wingetUpgradeCommand("Anomaly.OpenCode") });
   });
 
-  it("an old machine-wide install: the same command, needs admin", () => {
+  it("an old machine-wide install: the same command, needs admin", async () => {
     const machine = { path: win("C:/Program Files/WinGet/Links/opencode.exe"), realPath: win("C:/Program Files/WinGet/Packages/SST.opencode_Microsoft.Winget.Source_8wekyb3d8bbwe/opencode.exe"), version: "1.19.4" };
-    expect(wingetPlan(machine, opencode.winget!, host())).toMatchObject({ kind: "manual", command: moved, needsAdmin: true });
+    expect(await wingetPlan(machine, opencode.winget!, host())).toMatchObject({ kind: "manual", command: moved, needsAdmin: true });
   });
 
-  it("a new install (Anomaly.OpenCode, OpenCode 2): automatic, per-user", () => {
+  it("a new install (Anomaly.OpenCode, OpenCode 2): automatic, per-user", async () => {
     const current = { path: links("opencode"), realPath: pkgDir("Anomaly.OpenCode", "opencode"), version: "2.4.3" };
-    expect(wingetPlan(current, opencode.winget!, host())).toEqual({ kind: "auto", command: wingetUpgradeCommand("Anomaly.OpenCode") });
+    expect(await wingetPlan(current, opencode.winget!, host())).toEqual({ kind: "auto", command: wingetUpgradeCommand("Anomaly.OpenCode") });
   });
 
-  it("installed as some other package ID: never an upgrade with this ID", () => {
+  it("installed as some other package ID: never an upgrade with this ID", async () => {
     const other = { path: links("agy"), realPath: pkgDir("Google.Antigravity", "agy") };
-    expect(wingetPlan(other, { id: "Google.AntigravityCLI", auto: true }, host())).toEqual({
+    expect(await wingetPlan(other, { id: "Google.AntigravityCLI", auto: true }, host())).toEqual({
       kind: "manual",
       command: "winget upgrade --id Google.Antigravity --exact --source winget",
       reason: "Installed with winget as Google.Antigravity, not Google.AntigravityCLI; let winget manage the upgrade.",
+    });
+  });
+
+  describe("the npm part follows npm's install-script rules (opencode-ai needs its postinstall)", () => {
+    const policy = (p: Partial<NpmScriptPolicy>): NpmScriptPolicy => ({ version: "12.2.1", allowScripts: [], ignoreScripts: false, allowAll: false, ...p });
+
+    it("npm 12: --allow-scripts with the user's list plus opencode-ai, quoted for PowerShell", async () => {
+      primeNpmScriptPolicy(policy({ allowScripts: ["esbuild", "@anthropic-ai/claude-code"] }));
+      expect(await wingetPlan(old, opencode.winget!, host())).toMatchObject({
+        kind: "manual",
+        command: 'winget uninstall --id SST.opencode --exact; if ($?) { npm install -g "--allow-scripts=esbuild,@anthropic-ai/claude-code,opencode-ai" opencode-ai@latest }',
+      });
+      primeNpmScriptPolicy(policy({}));
+      expect(await wingetPlan(old, opencode.winget!, host())).toMatchObject({
+        command: "winget uninstall --id SST.opencode --exact; if ($?) { npm install -g --allow-scripts=opencode-ai opencode-ai@latest }",
+      });
+    });
+
+    it("npm 11.16 knows the flag; older npm (no flag, scripts run anyway): a plain install", async () => {
+      primeNpmScriptPolicy(policy({ version: "11.16.0" }));
+      expect(await wingetPlan(old, opencode.winget!, host())).toMatchObject({ command: "winget uninstall --id SST.opencode --exact; if ($?) { npm install -g --allow-scripts=opencode-ai opencode-ai@latest }" });
+      primeNpmScriptPolicy(policy({ version: "11.15.0" }));
+      expect(await wingetPlan(old, opencode.winget!, host())).toMatchObject({ command: moved });
+      primeNpmScriptPolicy(policy({ version: "10.9.2" }));
+      expect(await wingetPlan(old, opencode.winget!, host())).toMatchObject({ command: moved });
+    });
+
+    it("ignore-scripts=true: never overridden in the config, allowed once in the command, and said so", async () => {
+      primeNpmScriptPolicy(policy({ ignoreScripts: true, allowScripts: ["esbuild"] }));
+      const plan = await wingetPlan(old, opencode.winget!, host());
+      expect(plan).toMatchObject({
+        kind: "manual",
+        command: 'winget uninstall --id SST.opencode --exact; if ($?) { npm install -g --ignore-scripts=false "--allow-scripts=esbuild,opencode-ai" opencode-ai@latest }',
+      });
+      expect(plan.kind === "manual" && plan.reason).toContain("Your npm config turns install scripts off (ignore-scripts=true), and opencode-ai needs its install script (it puts the native opencode binary in place); this allows it once.");
+    });
+
+    it("dangerously-allow-all-scripts: scripts run anyway, no flag", async () => {
+      primeNpmScriptPolicy(policy({ allowAll: true }));
+      expect(await wingetPlan(old, opencode.winget!, host())).toMatchObject({ command: moved });
+    });
+
+    it("Still to do: the context line says PowerShell (if ($?) is PowerShell-only)", async () => {
+      const plan = await wingetPlan(old, opencode.winget!, host());
+      const scan = { id: "opencode", name: "OpenCode", plan, needsAdmin: false, state: "outdated", updateAvailable: true, compatibility: null } as never;
+      const [item] = collectPending([scan]);
+      expect(item?.shell).toBe("powershell");
+      expect(renderPending([item!])).toContain("# OpenCode (PowerShell)");
     });
   });
 
