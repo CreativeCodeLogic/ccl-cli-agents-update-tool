@@ -447,3 +447,42 @@ jobs:
           else
             echo "partial run (some job groups skipped), nothing to report"
           fi
+
+  # TEMP (verify branch only): do the winget IDs resolve, and does a per-user
+  # Anomaly.OpenCode upgrade with ccl-caut's exact command pass silently?
+  verify-winget:
+    if: ${{ inputs.only == 'verify' }}
+    name: TEMP verify winget IDs and Anomaly.OpenCode upgrade
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: winget show --id <id> --exact
+        run: |
+          winget --version
+          for id in Anomaly.OpenCode SST.opencode Google.AntigravityCLI GitHub.cli GitHub.Copilot; do
+            set +e
+            winget show --id "$id" --exact --source winget --accept-source-agreements --disable-interactivity > show.txt 2>&1
+            code=$?
+            set -e
+            echo "=== $id: exit $code"
+            tr '\r' '\n' < show.txt | grep -v '[▒█]' | grep -E '^(Found|Version:|No package)' || true
+          done
+      - name: Per-user Anomaly.OpenCode upgrade with ccl-caut's command
+        run: |
+          id=Anomaly.OpenCode
+          winget show --id "$id" --exact --source winget --versions --accept-source-agreements --disable-interactivity > v.txt 2>&1 || true
+          older="$(tr '\r' '\n' < v.txt | grep -E '^\s*v?[0-9]+(\.[0-9]+)+\S*\s*$' | sed -n 2p | tr -d ' ' || true)"
+          echo "installing $id $older"
+          winget install --id "$id" --exact --source winget --version "$older" --scope user --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+          links="$LOCALAPPDATA/Microsoft/WinGet/Links"
+          ls -la "$links" "$LOCALAPPDATA/Microsoft/WinGet/Packages" | grep -i opencode || true
+          echo "before: $("$links/opencode.exe" --version 2>&1 | tr -d '\r' | tail -1)"
+          set +e
+          winget upgrade --id "$id" --exact --source winget --scope user --silent --accept-source-agreements --accept-package-agreements --disable-interactivity > up.txt 2>&1
+          code=$?
+          set -e
+          tr '\r' '\n' < up.txt | grep -v '[▒█]' | grep -v '^\s*$' | tail -8
+          echo "upgrade exit code: $code"
+          echo "after: $("$links/opencode.exe" --version 2>&1 | tr -d '\r' | tail -1)"
+          winget list --id "$id" --exact --accept-source-agreements --disable-interactivity 2>&1 | tr '\r' '\n' | grep -v '[▒█]' | tail -3
+          [ "$code" = 0 ]
