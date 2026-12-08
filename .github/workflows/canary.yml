@@ -361,6 +361,12 @@ jobs:
           echo "winget show exit code: $?"
           set -e
           echo "--- raw version list (cat -A) ---"; cat -A versions.txt; echo "--- end ---"
+          if [ "$id" = SST.opencode ]; then
+            for q in opencode "--id SST." "--moniker opencode" "--tag opencode"; do
+              echo "--- winget search $q ---"
+              winget search $q --source winget --accept-source-agreements --disable-interactivity 2>&1 | tr -d '\r' | sed 's/.*\r//' | grep -v '[▒█]' || true
+            done
+          fi
           older="$(tr -d '\r' < versions.txt | grep -E '^\s*v?[0-9]+(\.[0-9]+)+\S*\s*$' | sed -n 2p | tr -d ' ' || true)"
           if [ -z "$older" ]; then echo "::error::no previous version of $id in winget's list"; exit 1; fi
           echo "installing $id $older"
