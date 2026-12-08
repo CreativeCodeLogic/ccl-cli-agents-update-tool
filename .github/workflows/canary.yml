@@ -16,6 +16,11 @@ on:
         description: "npm12 job: the ccl-caut to test: 'build' (this checkout) or a published version, e.g. 1.2.0-beta.3"
         required: false
         default: "build"
+      report_issue:
+        description: "Also open/update/close the \"Canary failing\" issue, as scheduled runs do"
+        type: boolean
+        required: false
+        default: false
   schedule:
     - cron: "17 6 * * 1" # Mondays 06:17 UTC
 
@@ -360,13 +365,8 @@ jobs:
           winget show --id "$id" --exact --source winget --versions --accept-source-agreements --disable-interactivity > versions.txt 2>&1
           echo "winget show exit code: $?"
           set -e
-          echo "--- raw version list (cat -A) ---"; cat -A versions.txt; echo "--- end ---"
-          if [ "$id" = SST.opencode ]; then
-            for q in opencode "--id SST." "--moniker opencode" "--tag opencode"; do
-              echo "--- winget search $q ---"
-              winget search $q --source winget --accept-source-agreements --disable-interactivity 2>&1 | tr -d '\r' | sed 's/.*\r//' | grep -v '[▒█]' || true
-            done
-          fi
+          # Print what winget said (without its progress bars), so an empty pick can be diagnosed.
+          echo "--- winget show --versions ---"; tr '\r' '\n' < versions.txt | grep -v '[▒█]' | grep -v '^\s*$' || true; echo "--- end ---"
           older="$(tr -d '\r' < versions.txt | grep -E '^\s*v?[0-9]+(\.[0-9]+)+\S*\s*$' | sed -n 2p | tr -d ' ' || true)"
           if [ -z "$older" ]; then echo "::error::no previous version of $id in winget's list"; exit 1; fi
           echo "installing $id $older"
@@ -399,4 +399,51 @@ jobs:
           else
             if grep -q "Updating " yes.log; then echo "::error::--yes tried to update a $kind plan"; exit 1; fi
             echo "--yes left it alone ($kind), as it should"
+          fi
+
+  # A red scheduled canary must not go unnoticed: open one "Canary failing" issue
+  # (or comment on the open one) listing the failed jobs, and close it on the next
+  # fully green scheduled run. Manual runs report only with report_issue.
+  canary-report:
+    name: Report to the "Canary failing" issue
+    needs: [canary, canary-whats-new, canary-npm12, canary-uv, canary-pipx, canary-python-compat, canary-winget]
+    if: ${{ always() && (github.event_name == 'schedule' || inputs.report_issue) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NEEDS: ${{ toJSON(needs) }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+    steps:
+      - name: Open, update or close the issue
+        run: |
+          title="Canary failing"
+          results="$(jq -r '[.[].result] | unique | join(" ")' <<<"$NEEDS")"
+          echo "job group results: $results"
+          issue="$(gh api "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq ".[] | select(.pull_request == null and .title == \"$title\") | .number" | head -n 1)"
+          echo "open issue: ${issue:-none}"
+          if jq -e 'any(.[]; .result == "failure" or .result == "cancelled")' <<<"$NEEDS" >/dev/null; then
+            # One line per failed job (matrix legs included), from this run's job list.
+            failed="$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | "- [\(.name)](\(.html_url)): \(.conclusion)"' 2>/dev/null)" \
+              || failed="$(jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | "- `\(.key)`: \(.value.result)"' <<<"$NEEDS")"
+            body="$(printf 'The %s canary run on `%s` failed: %s\n\nFailed jobs:\n%s\n\nThis issue closes itself on the next fully green scheduled run.' \
+              "$GITHUB_EVENT_NAME" "${GITHUB_SHA:0:7}" "$RUN_URL" "$failed")"
+            if [ -n "$issue" ]; then
+              gh api "repos/$GH_REPO/issues/$issue/comments" -f body="$body" --jq '.html_url'
+            else
+              gh api "repos/$GH_REPO/issues" -f title="$title" -f body="$body" --jq '.html_url'
+            fi
+          elif jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null; then
+            if [ -n "$issue" ]; then
+              gh api "repos/$GH_REPO/issues/$issue/comments" -f body="Fully green again: $RUN_URL" --jq '.html_url'
+              gh api -X PATCH "repos/$GH_REPO/issues/$issue" -f state=closed -f state_reason=completed --jq '.state'
+            else
+              echo "all green, no open issue"
+            fi
+          else
+            echo "partial run (some job groups skipped), nothing to report"
           fi
