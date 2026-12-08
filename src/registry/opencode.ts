@@ -29,7 +29,7 @@ export const opencode: ToolDescriptor = {
   // winget: Anomaly.OpenCode is OpenCode 2 (official since v2.0.28, CHANGELOG "Official WinGet
   // Packages"). The OpenCode 1 package SST.opencode is gone from winget (Nov 2026), so winget can't
   // update those installs: keep them on OpenCode 1 through npm (V2 has breaking changes).
-  // Allowlist: a per-user Anomaly.OpenCode upgrade must pass silently (canary-winget).
+  // winget allowlist: per-user Anomaly.OpenCode upgrade 2.4.1 -> 2.4.3 passed silently (Windows runner, winget 1.11).
   winget: {
     id: "Anomaly.OpenCode",
     auto: true,
