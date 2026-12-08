@@ -112,6 +112,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: TEMP forced failure (report test)
+        run: exit 1
       - name: Fetch the notes of every in-terminal tool
         env:
           # 21 GitHub API requests: past the shared runner IP's unauthenticated limit.
