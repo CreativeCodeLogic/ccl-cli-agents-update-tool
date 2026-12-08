@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-08
+
+One fix for OpenCode installed with winget. Update with `npm i -g ccl-caut` or run `npx ccl-caut`.
+
+### Fixed
+
+- **OpenCode with winget: the right package, and a way off the removed one.** winget no longer has OpenCode 1's package `SST.opencode`; OpenCode 2 is in winget as `Anomaly.OpenCode` (official since OpenCode 2.0.28). CCL CAUT still tried `winget upgrade --id SST.opencode`, which winget can't do any more. Per-user installs of `Anomaly.OpenCode` now update automatically with that ID (verified with a real silent upgrade, 2.4.1 to 2.4.3), and wait for winget while it lags behind OpenCode's own release, as before. An install made as `SST.opencode` (recognized by its `WinGet\Packages\SST.opencode_…` folder, or by an OpenCode 1 version when that folder can't be seen) is never upgraded automatically: it gets a command to copy that keeps it on OpenCode 1, `winget uninstall --id SST.opencode --exact; if ($?) { npm install -g opencode-ai }` (PowerShell 5.1-safe), with the reason and a link to OpenCode's [V1 to V2 migration guide](https://opencode.ai/docs/migrate-v1), because OpenCode 2 has breaking changes. More generally, a winget install made under a different package ID than the one CCL CAUT knows gets a command to copy for its own ID, never an automatic upgrade.
+
 ## [1.3.1] - 2026-11-30
 
 Two fixes found on a real Windows machine. Update with `npm i -g ccl-caut` or run `npx ccl-caut`.
@@ -310,7 +318,8 @@ First public release of CCL CAUT, the CLI Agents Update Tool, published on npm. 
 - Banner in the solid brand color #53d2ff (24-bit, closest 256-color shade as a fallback, off with NO_COLOR); the demo GIF shows the full flow.
 - Demo mode for documentation and recordings, with no real detection, network access, process launches or config writes.
 
-[Unreleased]: https://github.com/CreativeCodeLogic/ccl-cli-agents-update-tool/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/CreativeCodeLogic/ccl-cli-agents-update-tool/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/CreativeCodeLogic/ccl-cli-agents-update-tool/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/CreativeCodeLogic/ccl-cli-agents-update-tool/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/CreativeCodeLogic/ccl-cli-agents-update-tool/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/CreativeCodeLogic/ccl-cli-agents-update-tool/compare/v1.1.0...v1.2.0
